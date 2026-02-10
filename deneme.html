@@ -1,0 +1,2149 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cumhuriyet Fen Lisesi - Dijital Pano Sistemi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        /* ========================================
+           CSS VARIABLES - Tema Yönetimi
+        ======================================== */
+        :root {
+            /* Renkler - Karanlık Tema */
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --glass-bg: rgba(17, 24, 39, 0.6);
+            --glass-border: rgba(148, 163, 184, 0.12);
+            --glass-strong: rgba(30, 41, 59, 0.85);
+            
+            /* Accent Renkler */
+            --accent-primary: #3b82f6;
+            --accent-secondary: #8b5cf6;
+            --accent-success: #10b981;
+            --accent-warning: #f59e0b;
+            --accent-error: #ef4444;
+            
+            /* Gradyanlar */
+            --gradient-primary: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+            --gradient-success: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            --gradient-warning: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            --gradient-error: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            
+            /* Tipografi */
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #64748b;
+            
+            /* Boyutlar */
+            --header-height: 10vh;
+            --footer-height: 7vh;
+            --gap: 1.5vh;
+            --radius-lg: 24px;
+            --radius-md: 16px;
+            --radius-sm: 12px;
+            
+            /* Font Boyutları - Responsive */
+            --fs-hero: clamp(3.5rem, 7vh, 6rem);
+            --fs-title: clamp(2rem, 4vh, 3.5rem);
+            --fs-heading: clamp(1.5rem, 3vh, 2.5rem);
+            --fs-subheading: clamp(1.2rem, 2.2vh, 1.8rem);
+            --fs-body: clamp(0.95rem, 1.8vh, 1.3rem);
+            --fs-caption: clamp(0.85rem, 1.5vh, 1.1rem);
+            
+            /* Animasyonlar */
+            --transition-fast: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-smooth: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-slow: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Sınav Haftası Teması */
+        body.exam-mode {
+            --bg-primary: #020617;
+            --accent-primary: #ef4444;
+            --gradient-primary: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+        }
+
+        /* ========================================
+           RESET & BASE
+        ======================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Arka Plan Gradyanı - Canlı ama göz yormayan */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: 
+                radial-gradient(circle at 20% 20%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 50%);
+            animation: breathe 25s ease-in-out infinite;
+            z-index: 0;
+        }
+
+        @keyframes breathe {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.03); }
+        }
+
+        /* Noise Texture - Premium his */
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        #app {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 100%;
+            max-width: 1920px;
+            max-height: 1080px;
+            margin: auto;
+            display: flex;
+            flex-direction: column;
+            padding: var(--gap);
+            gap: var(--gap);
+        }
+
+        /* ========================================
+           LOADING & SKELETON UI
+        ======================================== */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        .loading-overlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .loader {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(59, 130, 246, 0.2);
+            border-top-color: var(--accent-primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            margin-top: 20px;
+            font-size: var(--fs-body);
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* Skeleton shimmer efekti */
+        .skeleton {
+            background: linear-gradient(
+                90deg,
+                rgba(148, 163, 184, 0.05) 0%,
+                rgba(148, 163, 184, 0.12) 50%,
+                rgba(148, 163, 184, 0.05) 100%
+            );
+            background-size: 200% 100%;
+            animation: skeleton-shimmer 1.5s ease-in-out infinite;
+            border-radius: var(--radius-md);
+        }
+
+        @keyframes skeleton-shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* ========================================
+           ACİL DURUM MODU
+        ======================================== */
+        #emergency-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: var(--gradient-error);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 5vh;
+            animation: emergencyPulseIn 0.3s ease-out;
+        }
+
+        #emergency-overlay.active {
+            display: flex;
+        }
+
+        @keyframes emergencyPulseIn {
+            from {
+                opacity: 0;
+                transform: scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .emergency-icon {
+            font-size: clamp(5rem, 12vh, 10rem);
+            margin-bottom: 3vh;
+            animation: emergencyPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes emergencyPulse {
+            0%, 100% { 
+                opacity: 1; 
+                transform: scale(1); 
+            }
+            50% { 
+                opacity: 0.7; 
+                transform: scale(1.1); 
+            }
+        }
+
+        .emergency-title {
+            font-size: clamp(4rem, 8vh, 7rem);
+            font-weight: 900;
+            margin-bottom: 3vh;
+            letter-spacing: -0.02em;
+        }
+
+        .emergency-message {
+            font-size: var(--fs-title);
+            font-weight: 600;
+            max-width: 80%;
+            line-height: 1.5;
+        }
+
+        /* ========================================
+           HEADER
+        ======================================== */
+        header {
+            height: var(--header-height);
+            background: var(--glass-bg);
+            backdrop-filter: blur(40px) saturate(180%);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 3vw;
+            position: relative;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        /* Logo */
+        .header-logo {
+            display: flex;
+            align-items: center;
+            gap: 1.5vw;
+        }
+
+        .logo-container {
+            width: clamp(50px, 7vh, 70px);
+            height: clamp(50px, 7vh, 70px);
+            background: var(--gradient-primary);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 
+                0 10px 30px rgba(59, 130, 246, 0.25),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            position: relative;
+        }
+
+        .logo-container svg {
+            width: 55%;
+            height: 55%;
+            fill: white;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+        }
+
+        .school-info h1 {
+            font-size: var(--fs-heading);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .school-info p {
+            font-size: var(--fs-caption);
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-top: 0.3vh;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        /* Saat */
+        .header-time {
+            text-align: right;
+        }
+
+        #clock {
+            font-size: var(--fs-heading);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #date {
+            font-size: var(--fs-caption);
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-top: 0.5vh;
+            letter-spacing: 0.03em;
+        }
+
+        /* ========================================
+           MAIN CONTENT
+        ======================================== */
+        main {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+        }
+
+        .screen {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            grid-template-rows: repeat(12, 1fr);
+            gap: var(--gap);
+            opacity: 0;
+            transform: translateY(20px);
+            visibility: hidden;
+            transition: var(--transition-smooth);
+        }
+
+        .screen.active {
+            opacity: 1;
+            transform: translateY(0);
+            visibility: visible;
+        }
+
+        /* ========================================
+           CARD DESIGN
+        ======================================== */
+        .card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px) saturate(180%);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            padding: clamp(1.2rem, 2.5vh, 2.5rem);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Shimmer efekti - Premium */
+        .card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                110deg,
+                transparent 0%,
+                transparent 40%,
+                rgba(255, 255, 255, 0.02) 50%,
+                transparent 60%,
+                transparent 100%
+            );
+            background-size: 200% 100%;
+            animation: card-shimmer 4s ease-in-out infinite;
+        }
+
+        @keyframes card-shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* Card Header */
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: clamp(1rem, 2vh, 2rem);
+            flex-shrink: 0;
+        }
+
+        .card-icon {
+            width: clamp(35px, 4.5vh, 50px);
+            height: clamp(35px, 4.5vh, 50px);
+            background: var(--gradient-primary);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: var(--fs-subheading);
+            flex-shrink: 0;
+        }
+
+        .card-title {
+            flex: 1;
+        }
+
+        .card-title h3 {
+            font-size: var(--fs-subheading);
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            line-height: 1.2;
+        }
+
+        .card-title p {
+            font-size: var(--fs-caption);
+            color: var(--text-secondary);
+            margin-top: 0.3vh;
+        }
+
+        .card-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        /* ========================================
+           GİRİŞ EKRANI LAYOUT
+        ======================================== */
+        #screen-giris .hero { grid-column: span 8; grid-row: span 7; }
+        #screen-giris .stats { grid-column: span 4; grid-row: span 4; }
+        #screen-giris .weather { grid-column: span 4; grid-row: span 3; }
+        #screen-giris .announcements { grid-column: span 5; grid-row: span 5; }
+        #screen-giris .special-days { grid-column: span 3; grid-row: span 5; }
+        #screen-giris .menu { grid-column: span 4; grid-row: span 5; }
+
+        /* ========================================
+           KORİDOR EKRANI LAYOUT
+        ======================================== */
+        #screen-koridor .news { grid-column: span 8; grid-row: span 12; }
+        #screen-koridor .schedule { grid-column: span 4; grid-row: span 6; }
+        #screen-koridor .events { grid-column: span 4; grid-row: span 6; }
+
+        /* ========================================
+           SINIF EKRANI LAYOUT
+        ======================================== */
+        #screen-sinif .lesson { grid-column: span 8; grid-row: span 8; }
+        #screen-sinif .timer { grid-column: span 4; grid-row: span 8; }
+        #screen-sinif .program { grid-column: span 12; grid-row: span 4; }
+
+        /* ========================================
+           HERO CARD - Ana Duyuru / Afiş Slider
+        ======================================== */
+        .hero-slider {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .hero-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transform: scale(1.05);
+            transition: all 1s cubic-bezier(0.4, 0, 0.2, 1);
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: clamp(1.5rem, 3vh, 3rem);
+        }
+
+        .hero-slide.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .hero-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                to top,
+                rgba(10, 14, 26, 0.95) 0%,
+                rgba(10, 14, 26, 0.6) 40%,
+                rgba(10, 14, 26, 0.3) 70%,
+                transparent 100%
+            );
+            z-index: 1;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        .hero-badge {
+            display: inline-block;
+            padding: 0.8vh 2vh;
+            background: var(--gradient-primary);
+            border-radius: 100px;
+            font-size: var(--fs-caption);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 2vh;
+        }
+
+        .hero-title {
+            font-size: var(--fs-title);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            margin-bottom: 1.5vh;
+        }
+
+        .hero-description {
+            font-size: var(--fs-body);
+            line-height: 1.6;
+            color: var(--text-secondary);
+            margin-bottom: 2vh;
+        }
+
+        .hero-meta {
+            display: flex;
+            gap: 2vw;
+            flex-wrap: wrap;
+            font-size: var(--fs-caption);
+            color: var(--text-muted);
+        }
+
+        .hero-meta span {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Slider navigation dots */
+        .hero-dots {
+            position: absolute;
+            bottom: 2vh;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 1rem;
+            z-index: 3;
+        }
+
+        .hero-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: rgba(248, 250, 252, 0.3);
+            transition: var(--transition-fast);
+            cursor: pointer;
+        }
+
+        .hero-dot.active {
+            background: var(--accent-primary);
+            width: 30px;
+            border-radius: 100px;
+        }
+
+        /* ========================================
+           İSTATİSTİKLER KARTI
+        ======================================== */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2vh;
+            flex: 1;
+        }
+
+        .stat-item {
+            background: rgba(148, 163, 184, 0.04);
+            padding: 2vh;
+            border-radius: var(--radius-md);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-item::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, transparent, rgba(59, 130, 246, 0.05));
+            opacity: 0;
+            transition: var(--transition-smooth);
+        }
+
+        .stat-item:hover::before {
+            opacity: 1;
+        }
+
+        .stat-icon {
+            font-size: var(--fs-heading);
+            margin-bottom: 1vh;
+        }
+
+        .stat-value {
+            font-size: var(--fs-title);
+            font-weight: 800;
+            color: var(--accent-primary);
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: var(--fs-caption);
+            color: var(--text-muted);
+            margin-top: 0.5vh;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Sayaç animasyonu */
+        .counter {
+            display: inline-block;
+        }
+
+        /* ========================================
+           HAVA DURUMU KARTI
+        ======================================== */
+        .weather-display {
+            display: flex;
+            align-items: center;
+            gap: 2vw;
+            flex: 1;
+        }
+
+        .weather-icon {
+            font-size: clamp(4rem, 8vh, 6rem);
+            flex-shrink: 0;
+        }
+
+        .weather-info {
+            flex: 1;
+        }
+
+        .weather-temp {
+            font-size: var(--fs-hero);
+            font-weight: 800;
+            line-height: 1;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .weather-condition {
+            font-size: var(--fs-body);
+            color: var(--text-secondary);
+            margin-top: 1vh;
+        }
+
+        .weather-details {
+            display: flex;
+            gap: 2vw;
+            margin-top: 2vh;
+            font-size: var(--fs-caption);
+            color: var(--text-muted);
+        }
+
+        .weather-detail {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* ========================================
+           DUYURULAR KARTI
+        ======================================== */
+        .announcement-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5vh;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .announcement-item {
+            background: rgba(148, 163, 184, 0.04);
+            border-left: 3px solid var(--accent-primary);
+            padding: 1.8vh;
+            border-radius: var(--radius-sm);
+            transition: var(--transition-fast);
+        }
+
+        .announcement-item:hover {
+            background: rgba(148, 163, 184, 0.08);
+            transform: translateX(5px);
+        }
+
+        .announcement-item.success {
+            border-left-color: var(--accent-success);
+        }
+
+        .announcement-item.warning {
+            border-left-color: var(--accent-warning);
+        }
+
+        .announcement-item h4 {
+            font-size: var(--fs-body);
+            font-weight: 700;
+            margin-bottom: 0.8vh;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .announcement-item p {
+            font-size: var(--fs-caption);
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* ========================================
+           ÖZEL GÜNLER KARTI
+        ======================================== */
+        .special-day-slider {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+        }
+
+        .special-day-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: var(--transition-slow);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2vh;
+        }
+
+        .special-day-slide.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .special-emoji {
+            font-size: clamp(4rem, 8vh, 6rem);
+            margin-bottom: 2vh;
+        }
+
+        .special-title {
+            font-size: var(--fs-heading);
+            font-weight: 700;
+            margin-bottom: 1.5vh;
+        }
+
+        .special-subtitle {
+            font-size: var(--fs-body);
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        /* ========================================
+           YEMEK LİSTESİ KARTI
+        ======================================== */
+        .menu-slider {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+        }
+
+        .menu-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transform: translateX(20px);
+            transition: var(--transition-slow);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 2vh;
+        }
+
+        .menu-slide.active {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .menu-item {
+            background: rgba(148, 163, 184, 0.04);
+            padding: 1.8vh;
+            border-radius: var(--radius-sm);
+            font-size: var(--fs-body);
+            line-height: 1.6;
+        }
+
+        /* ========================================
+           HABER KARTI (Koridor)
+        ======================================== */
+        .news-slider {
+            flex: 1;
+            position: relative;
+            min-height: 0;
+        }
+
+        .news-slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transform: translateX(30px);
+            transition: var(--transition-slow);
+            display: flex;
+            flex-direction: column;
+            padding: clamp(1rem, 2vh, 2rem);
+        }
+
+        .news-slide.active {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .news-category {
+            display: inline-block;
+            padding: 0.8vh 2vh;
+            background: var(--gradient-primary);
+            border-radius: 100px;
+            font-size: var(--fs-caption);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 2vh;
+            align-self: flex-start;
+        }
+
+        .news-title {
+            font-size: var(--fs-title);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+            margin-bottom: 2vh;
+        }
+
+        .news-content {
+            font-size: var(--fs-body);
+            line-height: 1.7;
+            color: var(--text-secondary);
+            margin-bottom: 3vh;
+            flex: 1;
+        }
+
+        .news-footer {
+            display: flex;
+            gap: 2vw;
+            font-size: var(--fs-caption);
+            color: var(--text-muted);
+            padding-top: 2vh;
+            border-top: 1px solid var(--glass-border);
+        }
+
+        .news-footer span {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* QR Kod bileşeni */
+        .qr-container {
+            background: white;
+            padding: 1.5vh;
+            border-radius: var(--radius-sm);
+            width: clamp(100px, 15vh, 150px);
+            height: clamp(100px, 15vh, 150px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 2vh;
+        }
+
+        .qr-placeholder {
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(90deg, #000 25%, transparent 25%),
+                linear-gradient(90deg, #000 25%, transparent 25%),
+                linear-gradient(0deg, #000 25%, transparent 25%),
+                linear-gradient(0deg, #000 25%, transparent 25%);
+            background-size: 10px 10px;
+            background-position: 0 0, 5px 5px, 0 0, 5px 5px;
+        }
+
+        /* ========================================
+           ZİL SAATLERİ KARTI
+        ======================================== */
+        .schedule-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1.2vh;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .schedule-item {
+            background: rgba(148, 163, 184, 0.04);
+            padding: 1.5vh 2vh;
+            border-radius: var(--radius-sm);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: var(--transition-fast);
+        }
+
+        .schedule-item:hover {
+            background: rgba(148, 163, 184, 0.08);
+        }
+
+        .schedule-item.active {
+            background: var(--gradient-primary);
+            font-weight: 700;
+        }
+
+        .schedule-label {
+            font-size: var(--fs-body);
+            font-weight: 600;
+        }
+
+        .schedule-time {
+            font-size: var(--fs-body);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ========================================
+           ETKİNLİKLER KARTI
+        ======================================== */
+        .event-list {
+            display: flex;
+            flex-direction: column;
+            gap: 2vh;
+            flex: 1;
+        }
+
+        .event-item {
+            background: rgba(148, 163, 184, 0.04);
+            padding: 1.8vh;
+            border-radius: var(--radius-sm);
+            display: flex;
+            gap: 1.5vh;
+            transition: var(--transition-fast);
+        }
+
+        .event-item:hover {
+            background: rgba(148, 163, 184, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .event-date {
+            width: clamp(60px, 8vh, 80px);
+            height: clamp(60px, 8vh, 80px);
+            background: var(--gradient-primary);
+            border-radius: var(--radius-sm);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .event-day {
+            font-size: var(--fs-heading);
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .event-month {
+            font-size: var(--fs-caption);
+            text-transform: uppercase;
+            margin-top: 0.3vh;
+        }
+
+        .event-info {
+            flex: 1;
+        }
+
+        .event-title {
+            font-size: var(--fs-body);
+            font-weight: 700;
+            margin-bottom: 0.5vh;
+        }
+
+        .event-location {
+            font-size: var(--fs-caption);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* ========================================
+           DERS BİLGİSİ KARTI (Sınıf)
+        ======================================== */
+        .lesson-display {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            flex: 1;
+            gap: 3vh;
+        }
+
+        .lesson-name {
+            font-size: var(--fs-hero);
+            font-weight: 900;
+            letter-spacing: -0.03em;
+            line-height: 1;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .lesson-teacher {
+            font-size: var(--fs-heading);
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .lesson-topic {
+            font-size: var(--fs-body);
+            color: var(--text-muted);
+            max-width: 80%;
+            line-height: 1.6;
+        }
+
+        /* ========================================
+           DERS SÜRESİ SAYACI
+        ======================================== */
+        .timer-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            gap: 3vh;
+        }
+
+        .timer-circle {
+            position: relative;
+            width: clamp(160px, 22vh, 250px);
+            height: clamp(160px, 22vh, 250px);
+        }
+
+        .timer-circle svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .timer-track {
+            fill: none;
+            stroke: rgba(148, 163, 184, 0.1);
+            stroke-width: 10;
+        }
+
+        .timer-progress {
+            fill: none;
+            stroke: url(#timerGradient);
+            stroke-width: 10;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1s linear;
+        }
+
+        .timer-time {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: var(--fs-hero);
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .timer-label {
+            font-size: var(--fs-body);
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        /* ========================================
+           GÜNLÜK PROGRAM
+        ======================================== */
+        .program-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1.5vh;
+            flex: 1;
+        }
+
+        .program-item {
+            background: rgba(148, 163, 184, 0.04);
+            padding: 1.8vh;
+            border-radius: var(--radius-sm);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: var(--transition-fast);
+        }
+
+        .program-item:hover {
+            background: rgba(148, 163, 184, 0.08);
+        }
+
+        .program-item.active {
+            background: var(--gradient-primary);
+        }
+
+        .program-name {
+            font-size: var(--fs-body);
+            font-weight: 700;
+        }
+
+        .program-time {
+            font-size: var(--fs-caption);
+            font-weight: 600;
+            opacity: 0.8;
+        }
+
+        /* ========================================
+           NAVİGASYON
+        ======================================== */
+        .navigation {
+            position: absolute;
+            bottom: calc(var(--footer-height) + var(--gap) + 1vh);
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 1rem;
+            background: var(--glass-strong);
+            backdrop-filter: blur(40px) saturate(180%);
+            padding: 1vh 2vh;
+            border-radius: 100px;
+            border: 1px solid var(--glass-border);
+            z-index: 100;
+        }
+
+        .nav-btn {
+            padding: 1.2vh 2.5vh;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: var(--fs-caption);
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 100px;
+            transition: var(--transition-fast);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .nav-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        .nav-btn:hover {
+            background: rgba(148, 163, 184, 0.1);
+            color: var(--text-primary);
+        }
+
+        .nav-btn.active {
+            background: var(--gradient-primary);
+            color: white;
+        }
+
+        /* ========================================
+           FOOTER - Ticker
+        ======================================== */
+        footer {
+            height: var(--footer-height);
+            background: var(--glass-strong);
+            backdrop-filter: blur(40px) saturate(180%);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-lg);
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .ticker-label {
+            padding: 0 2vw;
+            font-size: var(--fs-caption);
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            background: var(--gradient-error);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            flex-shrink: 0;
+            border-right: 1px solid var(--glass-border);
+            height: 100%;
+            display: flex;
+            align-items: center;
+        }
+
+        .ticker-wrap {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .ticker-content {
+            display: inline-block;
+            white-space: nowrap;
+            padding-left: 100%;
+            animation: ticker 40s linear infinite;
+            font-size: var(--fs-body);
+            font-weight: 600;
+        }
+
+        @keyframes ticker {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* ========================================
+           SCROLLBAR
+        ======================================== */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(148, 163, 184, 0.05);
+            border-radius: 100px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.2);
+            border-radius: 100px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.3);
+        }
+
+        /* ========================================
+           ACCESSIBILITY
+        ======================================== */
+        *:focus-visible {
+            outline: 2px solid var(--accent-primary);
+            outline-offset: 2px;
+        }
+
+        /* ========================================
+           RESPONSIVE
+        ======================================== */
+        @media (max-height: 800px) {
+            :root {
+                --fs-hero: clamp(2.5rem, 5vh, 4rem);
+                --fs-title: clamp(1.5rem, 3vh, 2.5rem);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- LOADING OVERLAY -->
+    <div class="loading-overlay" id="loading">
+        <div class="loader"></div>
+        <div class="loading-text">Sistem yükleniyor...</div>
+    </div>
+
+    <!-- ACİL DURUM OVERLAY -->
+    <div id="emergency-overlay">
+        <div class="emergency-icon">⚠️</div>
+        <div class="emergency-title" id="emergency-title">ACİL DURUM</div>
+        <div class="emergency-message" id="emergency-message">
+            Lütfen talimatlara uyunuz ve acil durum çıkışlarına yönelin.
+        </div>
+    </div>
+
+    <div id="app">
+        <!-- HEADER -->
+        <header>
+            <div class="header-logo">
+                <div class="logo-container">
+                    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5zm0 2.18l8 3.6v8.22c0 4.46-3.05 8.64-8 9.83-4.95-1.19-8-5.37-8-9.83V7.78l8-3.6z"/>
+                        <path d="M10 12l-2 2 3 3 5-5-2-2-3 3z"/>
+                    </svg>
+                </div>
+                <div class="school-info">
+                    <h1>Cumhuriyet Fen Lisesi</h1>
+                    <p>Bilim • Teknoloji • Gelecek</p>
+                </div>
+            </div>
+            <div class="header-time">
+                <div id="clock">14:35:42</div>
+                <div id="date">PAZARTESI, 9 ŞUBAT 2026</div>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT -->
+        <main>
+            <!-- GİRİŞ EKRANI -->
+            <div class="screen active" id="screen-giris">
+                <!-- HERO - Görsel Duyuru Slider -->
+                <div class="card hero">
+                    <div class="hero-slider" id="hero-slider"></div>
+                    <div class="hero-dots" id="hero-dots"></div>
+                </div>
+
+                <!-- İSTATİSTİKLER -->
+                <div class="card stats">
+                    <div class="card-header">
+                        <div class="card-icon">📊</div>
+                        <div class="card-title">
+                            <h3>Okul İstatistikleri</h3>
+                            <p>Canlı Veriler</p>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="stats-grid">
+                            <div class="stat-item">
+                                <div class="stat-icon">👥</div>
+                                <div class="stat-value counter" data-target="847">0</div>
+                                <div class="stat-label">Öğrenci</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-icon">👨‍🏫</div>
+                                <div class="stat-value counter" data-target="64">0</div>
+                                <div class="stat-label">Öğretmen</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-icon">🏆</div>
+                                <div class="stat-value counter" data-target="127">0</div>
+                                <div class="stat-label">Başarı</div>
+                            </div>
+                            <div class="stat-item">
+                                <div class="stat-icon">📚</div>
+                                <div class="stat-value counter" data-target="24">0</div>
+                                <div class="stat-label">Proje</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HAVA DURUMU -->
+                <div class="card weather">
+                    <div class="card-header">
+                        <div class="card-icon">🌤️</div>
+                        <div class="card-title">
+                            <h3>Hava Durumu</h3>
+                            <p>İzmir / Bornova</p>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="weather-display">
+                            <div class="weather-icon">☀️</div>
+                            <div class="weather-info">
+                                <div class="weather-temp">18°</div>
+                                <div class="weather-condition">Açık ve Güneşli</div>
+                                <div class="weather-details">
+                                    <div class="weather-detail">
+                                        <span>💧</span>
+                                        <span>%65</span>
+                                    </div>
+                                    <div class="weather-detail">
+                                        <span>💨</span>
+                                        <span>12km/h</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DUYURULAR -->
+                <div class="card announcements">
+                    <div class="card-header">
+                        <div class="card-icon">📢</div>
+                        <div class="card-title">
+                            <h3>Güncel Duyurular</h3>
+                            <p>Bugün okulda</p>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="announcement-list" id="announcements"></div>
+                    </div>
+                </div>
+
+                <!-- ÖZEL GÜNLER -->
+                <div class="card special-days">
+                    <div class="card-header">
+                        <div class="card-icon">🎉</div>
+                        <div class="card-title">
+                            <h3>Özel Günler</h3>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="special-day-slider" id="special-days"></div>
+                    </div>
+                </div>
+
+                <!-- YEMEK LİSTESİ -->
+                <div class="card menu">
+                    <div class="card-header">
+                        <div class="card-icon">🍽️</div>
+                        <div class="card-title">
+                            <h3>Yemek Listesi</h3>
+                            <p>Bugünkü menü</p>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="menu-slider" id="menu-slider"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KORİDOR EKRANI -->
+            <div class="screen" id="screen-koridor">
+                <!-- HABERLER -->
+                <div class="card news">
+                    <div class="card-header">
+                        <div class="card-icon">📰</div>
+                        <div class="card-title">
+                            <h3>Haberler & Gelişmeler</h3>
+                            <p>Okulumuzdan son dakika</p>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="news-slider" id="news-slider"></div>
+                    </div>
+                </div>
+
+                <!-- ZİL SAATLERİ -->
+                <div class="card schedule">
+                    <div class="card-header">
+                        <div class="card-icon">🔔</div>
+                        <div class="card-title">
+                            <h3>Zil Saatleri</h3>
+                            <p>Bugünkü program</p>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="schedule-list" id="schedule"></div>
+                    </div>
+                </div>
+
+                <!-- ETKİNLİKLER -->
+                <div class="card events">
+                    <div class="card-header">
+                        <div class="card-icon">📅</div>
+                        <div class="card-title">
+                            <h3>Yaklaşan Etkinlikler</h3>
+                            <p>Bu ay</p>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="event-list" id="events"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SINIF EKRANI -->
+            <div class="screen" id="screen-sinif">
+                <!-- DERS BİLGİSİ -->
+                <div class="card lesson">
+                    <div class="card-content">
+                        <div class="lesson-display" id="lesson-info"></div>
+                    </div>
+                </div>
+
+                <!-- SÜRE SAYACI -->
+                <div class="card timer">
+                    <div class="card-content">
+                        <div class="timer-display">
+                            <div class="timer-circle">
+                                <svg viewBox="0 0 200 200">
+                                    <defs>
+                                        <linearGradient id="timerGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" style="stop-color:#3b82f6"/>
+                                            <stop offset="100%" style="stop-color:#8b5cf6"/>
+                                        </linearGradient>
+                                    </defs>
+                                    <circle class="timer-track" cx="100" cy="100" r="90"/>
+                                    <circle class="timer-progress" id="timer-progress" cx="100" cy="100" r="90" 
+                                            stroke-dasharray="565" stroke-dashoffset="0"/>
+                                </svg>
+                                <div class="timer-time" id="timer-time">40:00</div>
+                            </div>
+                            <div class="timer-label">Kalan Süre</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GÜNLÜK PROGRAM -->
+                <div class="card program">
+                    <div class="card-header">
+                        <div class="card-icon">📋</div>
+                        <div class="card-title">
+                            <h3>Bugünkü Dersler</h3>
+                            <p>11-A Sınıfı</p>
+                        </div>
+                    </div>
+                    <div class="card-content">
+                        <div class="program-grid" id="program"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- NAVİGASYON -->
+            <div class="navigation">
+                <button class="nav-btn active" data-screen="giris">
+                    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                    Giriş
+                </button>
+                <button class="nav-btn" data-screen="koridor">
+                    <svg viewBox="0 0 24 24"><path d="M4 11v5h5v-5H4zm0-7v5h5V4H4zm7 0v5h5V4h-5z"/></svg>
+                    Koridor
+                </button>
+                <button class="nav-btn" data-screen="sinif">
+                    <svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
+                    Sınıf
+                </button>
+            </div>
+        </main>
+
+        <!-- FOOTER - TICKER -->
+        <footer>
+            <div class="ticker-label">SON DAKİKA</div>
+            <div class="ticker-wrap">
+                <div class="ticker-content" id="ticker"></div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        /* ========================================
+           CONFIGURATION - Sistem Ayarları
+        ======================================== */
+        const CONFIG = {
+            SCREEN_CYCLE_DURATION: 35000,     // Ekran döngüsü: 35 saniye
+            HERO_SLIDE_DURATION: 10000,       // Hero slider: 10 saniye
+            NEWS_SLIDE_DURATION: 15000,       // Haber slider: 15 saniye
+            MENU_SLIDE_DURATION: 8000,        // Yemek slider: 8 saniye
+            SPECIAL_SLIDE_DURATION: 12000,    // Özel gün slider: 12 saniye
+            LESSON_DURATION: 2400,            // Ders süresi: 40 dakika (saniye)
+            USER_INTERACTION_PAUSE: 60000,    // Kullanıcı etkileşimi durma süresi: 1 dakika
+            COUNTER_ANIMATION_DURATION: 2000  // İstatistik sayaç animasyonu: 2 saniye
+        };
+
+        /* ========================================
+           DATA - Dinamik İçerik Verileri
+        ======================================== */
+        const DATA = {
+            heroSlides: [
+                {
+                    image: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1200&q=80',
+                    badge: '📢 Önemli Duyuru',
+                    title: 'Bilim Fuarı Başvuruları Başladı',
+                    description: '2026 Ulusal Bilim Fuarı için proje başvuruları 15 Şubat\'a kadar devam ediyor. Tüm kategorilerde projelerinizi sunabilirsiniz.',
+                    meta: [
+                        { icon: '📅', text: 'Son Tarih: 15 Şubat 2026' },
+                        { icon: '📍', text: 'Başvuru: Konferans Salonu' },
+                        { icon: '👤', text: 'Koordinatör: Prof. Dr. Ayşe Yılmaz' }
+                    ]
+                },
+                {
+                    image: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?w=1200&q=80',
+                    badge: '🏆 Başarı Hikayesi',
+                    title: 'TÜBİTAK Matematik Olimpiyatı Altın Madalya',
+                    description: 'Öğrencimiz Mehmet Kaya, Almanya\'da düzenlenen olimpiyatta Türkiye\'yi temsil ederek altın madalya kazandı.',
+                    meta: [
+                        { icon: '🎓', text: 'Öğrenci: Mehmet Kaya - 11-C' },
+                        { icon: '🌍', text: 'Lokasyon: Berlin, Almanya' },
+                        { icon: '🥇', text: 'Derece: Dünya 7.si' }
+                    ]
+                },
+                {
+                    image: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=1200&q=80',
+                    badge: '🌍 Uluslararası',
+                    title: 'Erasmus+ Projesi Onaylandı',
+                    description: 'Okulumuzun AB ile yürüteceği "Sürdürülebilir Gelecek" projesi onaylandı. 30 öğrenci yurt dışı ziyaretine katılacak.',
+                    meta: [
+                        { icon: '🇪🇺', text: 'Ortaklar: Almanya, Fransa, İspanya' },
+                        { icon: '📅', text: 'Başlangıç: Nisan 2026' },
+                        { icon: '✈️', text: 'Katılımcı: 30 Öğrenci + 6 Öğretmen' }
+                    ]
+                }
+            ],
+
+            announcements: [
+                { icon: '🎭', title: 'Tiyatro Gösterisi', text: 'Saat 14:00\'da "Hamlet" oyunu sergilenecek. Tüm öğrenciler davetlidir.', type: 'success' },
+                { icon: '🧪', title: 'Kimya Laboratuvarı', text: '12. sınıflar için organik kimya deneyleri. Koruyucu ekipman gerekli.', type: '' },
+                { icon: '📚', title: 'Kütüphane Erişimi', text: 'Yenileme çalışması nedeniyle 15:00-17:00 arası kapalı.', type: 'warning' },
+                { icon: '🏐', title: 'Voleybol Turnuvası', text: 'Sınıflar arası final maçları yarın başlıyor.', type: 'success' }
+            ],
+
+            specialDays: [
+                { emoji: '🎂', title: 'Doğum Günü Kutlaması', subtitle: 'Sevgili öğretmenimiz Zeynep Demir\'e nice mutlu yıllar diliyoruz!' },
+                { emoji: '🎓', title: 'Mezuniyet Hazırlıkları', subtitle: '12. sınıflarımızın mezuniyet töreni 15 Haziran\'da.' },
+                { emoji: '📖', title: 'Kitap Günü', subtitle: 'Bugün okul kütüphanesinde özel kitap okuma etkinliği var.' }
+            ],
+
+            menuItems: [
+                '<div class="menu-item">🥣 <b>Ezogelin Çorbası</b><br>🥘 Orman Kebabı • Pirinç Pilavı<br>🥗 Mevsim Salatası</div>',
+                '<div class="menu-item">🥣 <b>Yayla Çorbası</b><br>🍗 Tavuk Şinitzel • Makarna<br>🍎 Tatlı: Sütlaç</div>',
+                '<div class="menu-item">🥣 <b>Mercimek Çorbası</b><br>🍲 Kıymalı Bezelye • Bulgur Pilavı<br>🍊 Meyve: Portakal</div>'
+            ],
+
+            newsSlides: [
+                {
+                    category: '🎓 EĞİTİM',
+                    title: 'YKS Hazırlık Programı Yenilendi',
+                    content: '2026 YKS sınavına hazırlanan öğrencilerimiz için özel program güncellendi. Hafta sonları ek dersler, deneme sınavları ve üniversite yerleşim simülasyonları yapılacak. Psikolojik destek ve beslenme danışmanlığı sunulacak.',
+                    footer: [
+                        { icon: '📅', text: '9 Şubat 2026' },
+                        { icon: '👤', text: 'Rehberlik Servisi' },
+                        { icon: '🔖', text: '#YKS2026' }
+                    ],
+                    qr: true
+                },
+                {
+                    category: '🏆 BAŞARI',
+                    title: 'Robotik Takımımız Finalde',
+                    content: 'Quantum Coders takımımız Türkiye Robotik Yarışması\'nda bölge birincisi oldu. Yapay zeka destekli robot tasarımı jüriyi etkiledi. Final 15 Mart\'ta Ankara\'da gerçekleşecek.',
+                    footer: [
+                        { icon: '📅', text: '7 Şubat 2026' },
+                        { icon: '👤', text: 'Robotik Kulübü' },
+                        { icon: '🔖', text: '#Robotik' }
+                    ],
+                    qr: false
+                },
+                {
+                    category: '🌍 ULUSLARARASI',
+                    title: 'Model United Nations Konferansı',
+                    content: 'Okulumuz 12-14 Mart tarihleri arasında Uluslararası MUN konferansına ev sahipliği yapacak. 15 ülkeden 200\'den fazla öğrenci katılacak. Kayıtlar devam ediyor.',
+                    footer: [
+                        { icon: '📅', text: '12-14 Mart 2026' },
+                        { icon: '👤', text: 'MUN Komitesi' },
+                        { icon: '🔖', text: '#MUN2026' }
+                    ],
+                    qr: true
+                }
+            ],
+
+            schedule: [
+                { label: '1. Ders', time: '08:30 - 09:10', active: false },
+                { label: '2. Ders', time: '09:20 - 10:00', active: false },
+                { label: '3. Ders', time: '10:10 - 10:50', active: false },
+                { label: '4. Ders', time: '11:00 - 11:40', active: false },
+                { label: 'Öğle Arası', time: '11:40 - 12:30', active: false },
+                { label: '5. Ders', time: '12:30 - 13:10', active: true },
+                { label: '6. Ders', time: '13:20 - 14:00', active: false },
+                { label: '7. Ders', time: '14:10 - 14:50', active: false }
+            ],
+
+            events: [
+                { day: '12', month: 'ŞUB', title: 'Kariyer Günü', location: 'Konferans Salonu' },
+                { day: '18', month: 'ŞUB', title: 'Bilim Şenliği', location: 'Bahçe Alanı' },
+                { day: '25', month: 'ŞUB', title: 'Şiir Dinletisi', location: 'Tiyatro Salonu' },
+                { day: '03', month: 'MAR', title: 'Satranç Turnuvası', location: 'Spor Salonu' }
+            ],
+
+            lesson: {
+                name: 'FİZİK',
+                teacher: 'Dr. Ahmet Yıldırım',
+                topic: 'Elektrik ve Manyetizma - Maxwell Denklemleri ve Elektromanyetik Dalgalar'
+            },
+
+            dailyProgram: [
+                { name: 'Matematik', time: '08:30', active: false },
+                { name: 'Kimya', time: '09:30', active: false },
+                { name: 'Edebiyat', time: '10:30', active: false },
+                { name: 'Biyoloji', time: '11:30', active: false },
+                { name: 'Fizik', time: '13:00', active: true },
+                { name: 'İngilizce', time: '14:00', active: false }
+            ],
+
+            ticker: '🚀 Teknofest İHA takımımız ön elemeyi geçti • 🎭 Tiyatro gösterisi bugün 18:00\'de • 📢 Kütüphane 20:00\'ye kadar açık • 🏆 Basketbol takımımız il şampiyonu • 🌍 Erasmus+ projesi onaylandı • 📚 Yeni kitaplar kütüphanede'
+        };
+
+        /* ========================================
+           GLOBAL STATE
+        ======================================== */
+        let autoCycleTimer = null;
+        let isUserInteracting = false;
+        let lessonTimeRemaining = CONFIG.LESSON_DURATION;
+        let currentHeroSlide = 0;
+        let currentNewsSlide = 0;
+
+        /* ========================================
+           UTILITY FUNCTIONS
+        ======================================== */
+        
+        // Saat güncelleme
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('tr-TR', { 
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            const dateStr = now.toLocaleDateString('tr-TR', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+            }).toUpperCase();
+            
+            document.getElementById('clock').textContent = timeStr;
+            document.getElementById('date').textContent = dateStr;
+        }
+
+        // İstatistik sayaçları animasyonu
+        function animateCounters() {
+            document.querySelectorAll('.counter').forEach(counter => {
+                const target = parseInt(counter.dataset.target);
+                const duration = CONFIG.COUNTER_ANIMATION_DURATION;
+                const step = target / (duration / 16); // 60fps
+                let current = 0;
+
+                const updateCounter = () => {
+                    current += step;
+                    if (current < target) {
+                        counter.textContent = Math.floor(current);
+                        requestAnimationFrame(updateCounter);
+                    } else {
+                        counter.textContent = target;
+                    }
+                };
+                
+                updateCounter();
+            });
+        }
+
+        // Generic slider creator
+        function createSlider(containerId, items, duration, renderFunction) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            items.forEach((item, index) => {
+                const slide = document.createElement('div');
+                slide.className = `${container.dataset.slideClass || 'slide'} ${index === 0 ? 'active' : ''}`;
+                renderFunction(slide, item);
+                container.appendChild(slide);
+            });
+
+            if (items.length > 1) {
+                let currentSlide = 0;
+                setInterval(() => {
+                    const slides = container.children;
+                    slides[currentSlide].classList.remove('active');
+                    currentSlide = (currentSlide + 1) % items.length;
+                    slides[currentSlide].classList.add('active');
+                }, duration);
+            }
+        }
+
+        /* ========================================
+           HERO SLIDER
+        ======================================== */
+        function initHeroSlider() {
+            const container = document.getElementById('hero-slider');
+            const dotsContainer = document.getElementById('hero-dots');
+            
+            DATA.heroSlides.forEach((slide, index) => {
+                // Create slide
+                const slideEl = document.createElement('div');
+                slideEl.className = `hero-slide ${index === 0 ? 'active' : ''}`;
+                slideEl.style.backgroundImage = `url(${slide.image})`;
+                
+                slideEl.innerHTML = `
+                    <div class="hero-overlay"></div>
+                    <div class="hero-content">
+                        <span class="hero-badge">${slide.badge}</span>
+                        <h2 class="hero-title">${slide.title}</h2>
+                        <p class="hero-description">${slide.description}</p>
+                        <div class="hero-meta">
+                            ${slide.meta.map(m => `<span>${m.icon} ${m.text}</span>`).join('')}
+                        </div>
+                    </div>
+                `;
+                
+                container.appendChild(slideEl);
+
+                // Create dot
+                const dot = document.createElement('div');
+                dot.className = `hero-dot ${index === 0 ? 'active' : ''}`;
+                dot.addEventListener('click', () => {
+                    currentHeroSlide = index;
+                    updateHeroSlide();
+                });
+                dotsContainer.appendChild(dot);
+            });
+
+            // Auto advance
+            setInterval(() => {
+                if (!isUserInteracting) {
+                    currentHeroSlide = (currentHeroSlide + 1) % DATA.heroSlides.length;
+                    updateHeroSlide();
+                }
+            }, CONFIG.HERO_SLIDE_DURATION);
+        }
+
+        function updateHeroSlide() {
+            const slides = document.querySelectorAll('.hero-slide');
+            const dots = document.querySelectorAll('.hero-dot');
+            
+            slides.forEach((slide, i) => {
+                slide.classList.toggle('active', i === currentHeroSlide);
+            });
+            
+            dots.forEach((dot, i) => {
+                dot.classList.toggle('active', i === currentHeroSlide);
+            });
+        }
+
+        /* ========================================
+           CONTENT RENDERERS
+        ======================================== */
+        
+        function renderAnnouncements() {
+            const container = document.getElementById('announcements');
+            DATA.announcements.forEach(item => {
+                const el = document.createElement('div');
+                el.className = `announcement-item ${item.type}`;
+                el.innerHTML = `
+                    <h4>${item.icon} ${item.title}</h4>
+                    <p>${item.text}</p>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        function renderSpecialDays() {
+            createSlider('special-days', DATA.specialDays, CONFIG.SPECIAL_SLIDE_DURATION, (slide, item) => {
+                slide.className = 'special-day-slide';
+                slide.innerHTML = `
+                    <div class="special-emoji">${item.emoji}</div>
+                    <div class="special-title">${item.title}</div>
+                    <div class="special-subtitle">${item.subtitle}</div>
+                `;
+            });
+        }
+
+        function renderMenu() {
+            createSlider('menu-slider', DATA.menuItems, CONFIG.MENU_SLIDE_DURATION, (slide, html) => {
+                slide.className = 'menu-slide';
+                slide.innerHTML = html;
+            });
+        }
+
+        function renderNews() {
+            const container = document.getElementById('news-slider');
+            DATA.newsSlides.forEach((news, index) => {
+                const slide = document.createElement('div');
+                slide.className = `news-slide ${index === 0 ? 'active' : ''}`;
+                slide.innerHTML = `
+                    <span class="news-category">${news.category}</span>
+                    <h2 class="news-title">${news.title}</h2>
+                    <p class="news-content">${news.content}</p>
+                    <div class="news-footer">
+                        ${news.footer.map(f => `<span>${f.icon} ${f.text}</span>`).join('')}
+                    </div>
+                    ${news.qr ? '<div class="qr-container"><div class="qr-placeholder"></div></div>' : ''}
+                `;
+                container.appendChild(slide);
+            });
+
+            if (DATA.newsSlides.length > 1) {
+                setInterval(() => {
+                    const slides = container.children;
+                    slides[currentNewsSlide].classList.remove('active');
+                    currentNewsSlide = (currentNewsSlide + 1) % DATA.newsSlides.length;
+                    slides[currentNewsSlide].classList.add('active');
+                }, CONFIG.NEWS_SLIDE_DURATION);
+            }
+        }
+
+        function renderSchedule() {
+            const container = document.getElementById('schedule');
+            DATA.schedule.forEach(item => {
+                const el = document.createElement('div');
+                el.className = `schedule-item ${item.active ? 'active' : ''}`;
+                el.innerHTML = `
+                    <div class="schedule-label">${item.label}</div>
+                    <div class="schedule-time">${item.time}</div>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        function renderEvents() {
+            const container = document.getElementById('events');
+            DATA.events.forEach(event => {
+                const el = document.createElement('div');
+                el.className = 'event-item';
+                el.innerHTML = `
+                    <div class="event-date">
+                        <div class="event-day">${event.day}</div>
+                        <div class="event-month">${event.month}</div>
+                    </div>
+                    <div class="event-info">
+                        <div class="event-title">${event.title}</div>
+                        <div class="event-location">📍 ${event.location}</div>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        function renderLesson() {
+            const container = document.getElementById('lesson-info');
+            container.innerHTML = `
+                <div class="lesson-name">${DATA.lesson.name}</div>
+                <div class="lesson-teacher">${DATA.lesson.teacher}</div>
+                <div class="lesson-topic">${DATA.lesson.topic}</div>
+            `;
+        }
+
+        function renderProgram() {
+            const container = document.getElementById('program');
+            DATA.dailyProgram.forEach(item => {
+                const el = document.createElement('div');
+                el.className = `program-item ${item.active ? 'active' : ''}`;
+                el.innerHTML = `
+                    <div class="program-name">${item.name}</div>
+                    <div class="program-time">${item.time}</div>
+                `;
+                container.appendChild(el);
+            });
+        }
+
+        function renderTicker() {
+            document.getElementById('ticker').textContent = DATA.ticker;
+        }
+
+        /* ========================================
+           LESSON TIMER
+        ======================================== */
+        function initLessonTimer() {
+            const timeDisplay = document.getElementById('timer-time');
+            const progressCircle = document.getElementById('timer-progress');
+            const circumference = 2 * Math.PI * 90;
+            
+            progressCircle.style.strokeDasharray = circumference;
+
+            setInterval(() => {
+                if (lessonTimeRemaining <= 0) {
+                    lessonTimeRemaining = CONFIG.LESSON_DURATION;
+                }
+
+                const minutes = Math.floor(lessonTimeRemaining / 60);
+                const seconds = lessonTimeRemaining % 60;
+                
+                timeDisplay.textContent = 
+                    `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+                const progress = lessonTimeRemaining / CONFIG.LESSON_DURATION;
+                const offset = circumference * (1 - progress);
+                progressCircle.style.strokeDashoffset = offset;
+
+                lessonTimeRemaining--;
+            }, 1000);
+        }
+
+        /* ========================================
+           NAVIGATION SYSTEM
+        ======================================== */
+        function setupNavigation() {
+            const navBtns = document.querySelectorAll('.nav-btn');
+            
+            navBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const screenId = btn.dataset.screen;
+                    
+                    // Update buttons
+                    navBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    
+                    // Update screens
+                    document.querySelectorAll('.screen').forEach(screen => {
+                        screen.classList.remove('active');
+                    });
+                    document.getElementById(`screen-${screenId}`).classList.add('active');
+                    
+                    // Pause auto cycle
+                    isUserInteracting = true;
+                    setTimeout(() => {
+                        isUserInteracting = false;
+                    }, CONFIG.USER_INTERACTION_PAUSE);
+
+                    // Trigger counter animation on stats screen
+                    if (screenId === 'giris') {
+                        setTimeout(animateCounters, 300);
+                    }
+                });
+            });
+        }
+
+        /* ========================================
+           AUTO SCREEN CYCLE
+        ======================================== */
+        function startAutoCycle() {
+            if (autoCycleTimer) clearInterval(autoCycleTimer);
+            
+            autoCycleTimer = setInterval(() => {
+                if (!isUserInteracting) {
+                    const activeBtn = document.querySelector('.nav-btn.active');
+                    let nextBtn = activeBtn.nextElementSibling;
+                    
+                    if (!nextBtn || !nextBtn.classList.contains('nav-btn')) {
+                        nextBtn = document.querySelector('.nav-btn:first-child');
+                    }
+                    
+                    nextBtn.click();
+                }
+            }, CONFIG.SCREEN_CYCLE_DURATION);
+        }
+
+        /* ========================================
+           EMERGENCY MODE
+        ======================================== */
+        function activateEmergency(title = "ACİL DURUM", message = "Lütfen talimatlara uyunuz ve acil durum çıkışlarına yönelin.") {
+            const overlay = document.getElementById('emergency-overlay');
+            document.getElementById('emergency-title').textContent = title;
+            document.getElementById('emergency-message').textContent = message;
+            overlay.classList.add('active');
+            isUserInteracting = true;
+        }
+
+        function deactivateEmergency() {
+            document.getElementById('emergency-overlay').classList.remove('active');
+            isUserInteracting = false;
+        }
+
+        /* ========================================
+           EXAM MODE
+        ======================================== */
+        function activateExamMode() {
+            document.body.classList.add('exam-mode');
+            // Ders bilgilerini sınav bilgileriyle değiştir
+            document.getElementById('lesson-info').innerHTML = `
+                <div class="lesson-name">SINAV SAATİ</div>
+                <div class="lesson-teacher">Sessizlik Lütfen</div>
+                <div class="lesson-topic">Matematik - Limit ve Süreklilik Konuları</div>
+            `;
+        }
+
+        function deactivateExamMode() {
+            document.body.classList.remove('exam-mode');
+            renderLesson();
+        }
+
+        /* ========================================
+           INITIALIZATION
+        ======================================== */
+        function init() {
+            // Show loading
+            const loading = document.getElementById('loading');
+            
+            // Initialize clock
+            updateClock();
+            setInterval(updateClock, 1000);
+            
+            // Render all content
+            initHeroSlider();
+            renderAnnouncements();
+            renderSpecialDays();
+            renderMenu();
+            renderNews();
+            renderSchedule();
+            renderEvents();
+            renderLesson();
+            renderProgram();
+            renderTicker();
+            
+            // Initialize systems
+            setupNavigation();
+            initLessonTimer();
+            
+            // Start counters on first load
+            setTimeout(animateCounters, 500);
+            
+            // Start auto cycle
+            startAutoCycle();
+            
+            // Hide loading after everything is ready
+            setTimeout(() => {
+                loading.classList.add('hidden');
+                console.log('✅ Dijital Okul Panosu Sistemi Hazır');
+                console.log('💡 Acil durum: activateEmergency("Başlık", "Mesaj")');
+                console.log('📝 Sınav modu: activateExamMode()');
+            }, 1500);
+        }
+
+        // Global functions for console access
+        window.emergency = {
+            activate: activateEmergency,
+            deactivate: deactivateEmergency
+        };
+
+        window.examMode = {
+            activate: activateExamMode,
+            deactivate: deactivateExamMode
+        };
+
+        // Start when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
